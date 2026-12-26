@@ -1,0 +1,90 @@
+{
+  "uid": "myevent",
+  "title": "Pemantauan MyEvent",
+  "tags": ["myevent"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": true,
+  "refresh": "10s",
+  "time": {"from": "now-15m", "to": "now"},
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Layanan mana yang sedang hidup dan mana yang mati?",
+      "description": "Backend dan pemantau diperiksa lewat up, database dan frontend lewat keberadaan container-nya di cAdvisor.",
+      "datasource": {"type":"prometheus","uid":"prometheus"},
+      "gridPos": {"x":0,"y":0,"w":18,"h":5},
+      "targets": [{"refId":"A","expr":"count(container_last_seen{name=\"myevent_db\"}) or vector(0)","legendFormat":"database","instant":true,"range":false},{"refId":"B","expr":"count(container_last_seen{name=\"myevent_frontend\"}) or vector(0)","legendFormat":"frontend","instant":true,"range":false},{"refId":"C","expr":"up","legendFormat":"{{job}}","instant":true,"range":false}],
+      "fieldConfig": {"defaults":{"mappings":[{"type":"value","options":{"0":{"text":"MATI","color":"red","index":0},"1":{"text":"HIDUP","color":"green","index":1}}}],"color":{"mode":"thresholds"},"thresholds":{"mode":"absolute","steps":[{"color":"red","value":null},{"color":"green","value":1}]}},"overrides":[]},
+      "options": {"colorMode":"background","graphMode":"none","textMode":"value_and_name","justifyMode":"center","orientation":"auto","reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false}}
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Berapa alarm yang sedang berbunyi?",
+      "description": "Jumlah alarm berstatus FIRING di Prometheus.",
+      "datasource": {"type":"prometheus","uid":"prometheus"},
+      "gridPos": {"x":18,"y":0,"w":6,"h":5},
+      "targets": [{"refId":"A","expr":"count(ALERTS{alertstate=\"firing\"}) or vector(0)","legendFormat":"alarm","instant":true,"range":false}],
+      "fieldConfig": {"defaults":{"mappings":[],"color":{"mode":"thresholds"},"thresholds":{"mode":"absolute","steps":[{"color":"green","value":null},{"color":"red","value":1}]}},"overrides":[]},
+      "options": {"colorMode":"background","graphMode":"none","textMode":"value","justifyMode":"center","orientation":"auto","reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false}}
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Container mana yang paling banyak memakai CPU?",
+      "description": "100% berarti satu inti CPU terpakai penuh.",
+      "datasource": {"type":"prometheus","uid":"prometheus"},
+      "gridPos": {"x":0,"y":5,"w":12,"h":9},
+      "targets": [{"refId":"A","expr":"sum by (name) (rate(container_cpu_usage_seconds_total{name=~\"myevent_.+\"}[1m])) * 100","legendFormat":"{{name}}","range":true}],
+      "fieldConfig": {"defaults":{"unit":"percent","min":0,"color":{"mode":"palette-classic"},"custom":{"axisLabel":"CPU (% dari satu inti)","lineWidth":2,"fillOpacity":10,"showPoints":"never"}},"overrides":[]},
+      "options": {"legend":{"displayMode":"table","placement":"right","showLegend":true,"calcs":["lastNotNull","max"]},"tooltip":{"mode":"multi","sort":"desc"}}
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Container mana yang paling banyak memakai memori?",
+      "description": "Memori yang benar-benar dipakai (working set).",
+      "datasource": {"type":"prometheus","uid":"prometheus"},
+      "gridPos": {"x":12,"y":5,"w":12,"h":9},
+      "targets": [{"refId":"A","expr":"sum by (name) (container_memory_working_set_bytes{name=~\"myevent_.+\"})","legendFormat":"{{name}}","range":true}],
+      "fieldConfig": {"defaults":{"unit":"bytes","min":0,"color":{"mode":"palette-classic"},"custom":{"axisLabel":"Memori terpakai","lineWidth":2,"fillOpacity":10,"showPoints":"never"}},"overrides":[]},
+      "options": {"legend":{"displayMode":"table","placement":"right","showLegend":true,"calcs":["lastNotNull","max"]},"tooltip":{"mode":"multi","sort":"desc"}}
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Berapa permintaan per detik yang dilayani backend?",
+      "description": "Dikelompokkan per kode balasan HTTP. Healthcheck Docker setiap 10 detik ikut terhitung.",
+      "datasource": {"type":"prometheus","uid":"prometheus"},
+      "gridPos": {"x":0,"y":14,"w":12,"h":9},
+      "targets": [{"refId":"A","expr":"sum by (code) (rate(caddy_http_request_duration_seconds_count{job=\"backend\",server=\"srv0\",handler=\"php\"}[1m]))","legendFormat":"HTTP {{code}}","range":true}],
+      "fieldConfig": {"defaults":{"unit":"reqps","min":0,"color":{"mode":"palette-classic"},"custom":{"axisLabel":"Permintaan per detik","lineWidth":2,"fillOpacity":10,"showPoints":"never"}},"overrides":[]},
+      "options": {"legend":{"displayMode":"table","placement":"right","showLegend":true,"calcs":["lastNotNull","max"]},"tooltip":{"mode":"multi","sort":"desc"}}
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Berapa persen permintaan ke backend yang gagal?",
+      "description": "Bagian permintaan yang dibalas kode 5xx, misalnya saat database mati.",
+      "datasource": {"type":"prometheus","uid":"prometheus"},
+      "gridPos": {"x":12,"y":14,"w":12,"h":9},
+      "targets": [{"refId":"A","expr":"100 * (sum(rate(caddy_http_request_duration_seconds_count{job=\"backend\",server=\"srv0\",handler=\"php\",code=~\"5..\"}[1m])) or vector(0)) / sum(rate(caddy_http_request_duration_seconds_count{job=\"backend\",server=\"srv0\",handler=\"php\"}[1m]))","legendFormat":"gagal (5xx)","range":true}],
+      "fieldConfig": {"defaults":{"unit":"percent","min":0,"color":{"mode":"palette-classic"},"custom":{"axisLabel":"Permintaan gagal (%)","lineWidth":2,"fillOpacity":10,"showPoints":"never"},"max":100},"overrides":[]},
+      "options": {"legend":{"displayMode":"table","placement":"right","showLegend":true,"calcs":["lastNotNull","max"]},"tooltip":{"mode":"multi","sort":"desc"}}
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Apakah CPU dan memori mesin Docker masih cukup?",
+      "description": "Diambil dari node-exporter. Di Docker Desktop, yang diukur adalah mesin virtual Linux milik Docker.",
+      "datasource": {"type":"prometheus","uid":"prometheus"},
+      "gridPos": {"x":0,"y":23,"w":24,"h":8},
+      "targets": [{"refId":"A","expr":"100 * (1 - avg(rate(node_cpu_seconds_total{mode=\"idle\"}[1m])))","legendFormat":"CPU","range":true},{"refId":"B","expr":"100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)","legendFormat":"memori","range":true}],
+      "fieldConfig": {"defaults":{"unit":"percent","min":0,"color":{"mode":"palette-classic"},"custom":{"axisLabel":"Terpakai (%)","lineWidth":2,"fillOpacity":10,"showPoints":"never"},"max":100},"overrides":[]},
+      "options": {"legend":{"displayMode":"table","placement":"right","showLegend":true,"calcs":["lastNotNull","max"]},"tooltip":{"mode":"multi","sort":"desc"}}
+    }
+  ]
+}
