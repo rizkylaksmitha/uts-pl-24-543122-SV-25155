@@ -1,0 +1,17 @@
+{
+	admin off
+	metrics
+	frankenphp
+}
+
+# Aplikasi Laravel
+:8000 {
+	root * /app/public
+	encode zstd gzip
+	php_server
+}
+
+# Metrik untuk Prometheus. Port ini tidak dibuka ke luar jaringan Docker.
+:8001 {
+	metrics /metrics
+}

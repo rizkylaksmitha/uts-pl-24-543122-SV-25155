@@ -74,8 +74,87 @@ services:
       - myevent_network
     logging: *batas-log
 
+  # ===== Layanan pemantau =====
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    container_name: myevent_prometheus
+    restart: always
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus_data:/prometheus
+    networks:
+      - myevent_network
+    logging: *batas-log
+
+  grafana:
+    image: grafana/grafana:13.4.1
+    container_name: myevent_grafana
+    restart: always
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      # Wajib diisi di berkas .env yang tidak ikut ter-commit.
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?isi GRAFANA_ADMIN_PASSWORD di berkas .env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      - prometheus
+    networks:
+      - myevent_network
+    logging: *batas-log
+
+  cadvisor:
+    image: ghcr.io/google/cadvisor:0.62.0
+    container_name: myevent_cadvisor
+    restart: always
+    privileged: true
+    # Letak socket containerd berbeda-beda. Tanpa socket yang benar,
+    # cAdvisor tidak bisa membaca nama container.
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        for s in /var/run/docker/containerd/containerd.sock /var/run/containerd/containerd.sock; do
+          [ -S "$$s" ] && break
+        done
+        exec /usr/bin/cadvisor -logtostderr -docker_only -store_container_labels=false -housekeeping_interval=10s -containerd="$$s"
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker:/var/lib/docker:ro
+    networks:
+      - myevent_network
+    logging: *batas-log
+
+  node-exporter:
+    image: prom/node-exporter:v1.13.1
+    container_name: myevent_node_exporter
+    restart: always
+    command:
+      - --path.procfs=/host/proc
+      - --path.sysfs=/host/sys
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+    networks:
+      - myevent_network
+    logging: *batas-log
+
 volumes:
   db_data:
+  prometheus_data:
+  grafana_data:
 
 networks:
   myevent_network:

@@ -1,0 +1,12 @@
+groups:
+  - name: ketersediaan
+    rules:
+      - alert: LayananMati
+        expr: up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          ringkasan: "Layanan {{ $labels.job }} tidak merespons selama lebih dari 1 menit"
+          dampak: "Jika yang mati adalah backend, pengguna tidak bisa login maupun mengelola event."
+          tindakan_pertama: "Jalankan 'docker compose ps -a' untuk melihat statusnya, lalu 'docker compose logs --tail 50 {{ $labels.job }}' untuk mencari sebabnya. Jika container berhenti, nyalakan dengan 'docker compose start {{ $labels.job }}'."

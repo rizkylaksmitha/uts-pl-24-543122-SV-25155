@@ -30,6 +30,7 @@ RUN composer dump-autoload --optimize
 # Set hak akses folder
 RUN chown -R www-data:www-data storage bootstrap/cache
 
-EXPOSE 8000
+# 8000 untuk aplikasi, 8001 untuk metrik Prometheus
+EXPOSE 8000 8001
 
-CMD ["frankenphp", "php-server", "-l", "0.0.0.0:8000", "-r", "public/"]
+CMD ["frankenphp", "run", "--config", "/app/Caddyfile", "--adapter", "caddyfile"]
