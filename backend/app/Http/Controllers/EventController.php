@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\Event;
+use App\Support\LogKonteks;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 
 class EventController extends Controller
 {
@@ -24,6 +26,12 @@ class EventController extends Controller
         ]);
 
         $event = Event::create($validated);
+
+        Log::info('Event berhasil disimpan', LogKonteks::buat(
+            aksi: 'menyimpan event baru',
+            sebab: 'input lolos validasi',
+            tambahan: ['event_id' => $event->id],
+        ));
 
         return response()->json([
             'message' => 'Event berhasil dibuat',
@@ -61,6 +69,12 @@ class EventController extends Controller
 
         $event->update($validated);
 
+        Log::info('Event berhasil diperbarui', LogKonteks::buat(
+            aksi: 'memperbarui event',
+            sebab: 'input lolos validasi',
+            tambahan: ['event_id' => $event->id, 'field_diubah' => array_keys($validated)],
+        ));
+
         return response()->json([
             'message' => 'Event berhasil diperbarui',
             'data' => $event
@@ -76,6 +90,12 @@ class EventController extends Controller
         }
 
         $event->delete();
+
+        Log::info('Event berhasil dihapus', LogKonteks::buat(
+            aksi: 'menghapus event',
+            sebab: 'permintaan pengguna',
+            tambahan: ['event_id' => $event->id],
+        ));
 
         return response()->json(['message' => 'Event berhasil dihapus'], 200);
     }

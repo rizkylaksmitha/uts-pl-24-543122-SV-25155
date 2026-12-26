@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Support\LogKonteks;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
@@ -19,12 +21,25 @@ class AuthController extends Controller
         $user = User::where('email', $request->email)->first();
 
         if (! $user || ! Hash::check($request->password, $user->password)) {
+            // Email dan password sengaja tidak dicatat.
+            Log::warning('Login ditolak', LogKonteks::buat(
+                aksi: 'login',
+                sebab: 'kredensial tidak cocok',
+            ));
+
             return response()->json([
                 'message' => 'Kredensial yang diberikan salah.'
             ], 422);
         }
 
         $token = $user->createToken('auth_token')->plainTextToken;
+
+        // Token yang baru dibuat sengaja tidak dicatat.
+        Log::info('Login berhasil', LogKonteks::buat(
+            aksi: 'login',
+            sebab: 'kredensial cocok',
+            siapa: "user:{$user->id}",
+        ));
 
         return response()->json([
             'message' => 'Login berhasil',
