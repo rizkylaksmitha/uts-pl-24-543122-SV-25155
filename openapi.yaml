@@ -1,0 +1,183 @@
+openapi: 3.0.3
+info:
+  title: MyEvent API - Pendaftaran Peserta
+  version: 1.0.0
+  description: Kontrak endpoint untuk fitur pendaftaran peserta event.
+servers:
+  - url: http://localhost:8000/api
+tags:
+  - name: Publik
+    description: Dipakai peserta, tanpa login.
+  - name: Admin
+    description: Memerlukan token login admin.
+
+paths:
+  /public/events:
+    get:
+      tags: [Publik]
+      operationId: daftarEventPublik
+      summary: Daftar event beserta sisa kuotanya
+      security: []
+      responses:
+        "200":
+          description: Daftar event, diurutkan dari tanggal terdekat.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/EventPublik"
+        "429":
+          $ref: "#/components/responses/TerlaluSering"
+
+  /events/{event}/registrations:
+    post:
+      tags: [Publik]
+      operationId: daftarEvent
+      summary: Mendaftar sebagai peserta event
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/EventId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PendaftaranBaru"
+      responses:
+        "201":
+          description: Pendaftaran berhasil.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PendaftaranBerhasil"
+        "404":
+          $ref: "#/components/responses/TidakDitemukan"
+        "422":
+          description: >-
+            Pendaftaran ditolak karena kuota penuh, email sudah terdaftar pada
+            event yang sama, pendaftaran sudah ditutup, atau input tidak valid.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GalatValidasi"
+              examples:
+                kuotaPenuh:
+                  value:
+                    message: Kuota event sudah penuh.
+                    errors: { event: [Kuota event sudah penuh.] }
+                emailGanda:
+                  value:
+                    message: Email ini sudah terdaftar pada event tersebut.
+                    errors: { email: [Email ini sudah terdaftar pada event tersebut.] }
+                sudahDitutup:
+                  value:
+                    message: Pendaftaran sudah ditutup sejak H-1 berakhir.
+                    errors: { event: [Pendaftaran sudah ditutup sejak H-1 berakhir.] }
+        "429":
+          $ref: "#/components/responses/TerlaluSering"
+
+  /events/{event}:
+    delete:
+      tags: [Admin]
+      operationId: hapusEvent
+      summary: Menghapus event yang belum memiliki pendaftar
+      security:
+        - tokenAdmin: []
+      parameters:
+        - $ref: "#/components/parameters/EventId"
+      responses:
+        "200":
+          description: Event berhasil dihapus.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pesan"
+        "401":
+          description: Belum login atau token tidak berlaku.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pesan"
+        "404":
+          $ref: "#/components/responses/TidakDitemukan"
+        "409":
+          description: Event sudah memiliki pendaftar sehingga tidak dapat dihapus.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pesan"
+
+components:
+  securitySchemes:
+    tokenAdmin:
+      type: http
+      scheme: bearer
+
+  parameters:
+    EventId:
+      name: event
+      in: path
+      required: true
+      schema: { type: integer, minimum: 1 }
+
+  responses:
+    TidakDitemukan:
+      description: Event tidak ditemukan.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Pesan"
+    TerlaluSering:
+      description: Terlalu banyak permintaan dalam satu menit.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Pesan"
+
+  schemas:
+    EventPublik:
+      type: object
+      required: [id, title, description, location, event_date, price, sisa_kuota, pendaftaran_dibuka]
+      properties:
+        id: { type: integer }
+        title: { type: string }
+        description: { type: string }
+        location: { type: string }
+        event_date: { type: string, format: date }
+        price: { type: string, example: "50000.00" }
+        sisa_kuota: { type: integer, minimum: 0 }
+        pendaftaran_dibuka:
+          type: boolean
+          description: Bernilai false sejak hari acara (WIB).
+
+    PendaftaranBaru:
+      type: object
+      required: [name, email]
+      properties:
+        name: { type: string, maxLength: 255 }
+        email: { type: string, format: email, maxLength: 255 }
+
+    PendaftaranBerhasil:
+      type: object
+      required: [message, sisa_kuota]
+      properties:
+        message: { type: string, example: Pendaftaran berhasil. }
+        sisa_kuota: { type: integer, minimum: 0 }
+
+    GalatValidasi:
+      type: object
+      required: [message, errors]
+      properties:
+        message: { type: string }
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items: { type: string }
+
+    Pesan:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string }
