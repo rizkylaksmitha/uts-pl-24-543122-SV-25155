@@ -11,7 +11,7 @@ class EventController extends Controller
 {
     public function index()
     {
-        return response()->json(Event::all(), 200);
+        return response()->json(Event::withCount('registrations')->get(), 200);
     }
 
     public function store(Request $request)
@@ -87,6 +87,18 @@ class EventController extends Controller
 
         if (!$event) {
             return response()->json(['message' => 'Event tidak ditemukan'], 404);
+        }
+
+        if ($event->registrations()->exists()) {
+            Log::warning('Event gagal dihapus', LogKonteks::buat(
+                aksi: 'menghapus event',
+                sebab: 'event sudah memiliki pendaftar',
+                tambahan: ['event_id' => $event->id],
+            ));
+
+            return response()->json([
+                'message' => 'Event tidak dapat dihapus karena sudah memiliki pendaftar.'
+            ], 409);
         }
 
         $event->delete();
