@@ -33,7 +33,7 @@
               <th class="py-3 px-4">Judul Event</th>
               <th class="py-3 px-4">Lokasi</th>
               <th class="py-3 px-4">Tanggal</th>
-              <th class="py-3 px-4">Kuota</th>
+              <th class="py-3 px-4">Pendaftar / Kuota</th>
               <th class="py-3 px-4">Harga Tiket</th>
               <th class="py-3 px-4 text-right">Aksi</th>
             </tr>
@@ -48,7 +48,7 @@
               <td class="py-3 px-4 font-medium text-slate-800">{{ item.title }}</td>
               <td class="py-3 px-4 text-slate-600">{{ item.location }}</td>
               <td class="py-3 px-4 text-slate-600">{{ item.event_date }}</td>
-              <td class="py-3 px-4 text-slate-600">{{ item.quota }} Orang</td>
+              <td class="py-3 px-4 text-slate-600">{{ item.registrations_count }} / {{ item.quota }} Orang</td>
               <td class="py-3 px-4 text-slate-600">Rp {{ Number(item.price).toLocaleString('id-ID') }}</td>
               <td class="py-3 px-4 text-right space-x-2">
                 <button
@@ -196,7 +196,7 @@ const deleteEvent = async (id) => {
       await apiClient.delete(`/events/${id}`);
       fetchEvents();
     } catch (error) {
-      alert('Gagal menghapus event.');
+      alert(error.response?.data?.message || 'Gagal menghapus event.');
     }
   }
 };

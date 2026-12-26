@@ -41,6 +41,11 @@
           {{ isLoading ? 'Memproses...' : 'Masuk' }}
         </button>
       </form>
+
+      <p class="mt-6 text-center text-sm text-slate-500">
+        Ingin ikut event?
+        <router-link to="/daftar" class="font-medium text-indigo-600 hover:text-indigo-800">Daftar sebagai peserta</router-link>
+      </p>
     </div>
   </div>
 </template>
