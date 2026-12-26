@@ -4,3 +4,4 @@
 .git
 .github
 database/database.sqlite
+storage/logs/*.log

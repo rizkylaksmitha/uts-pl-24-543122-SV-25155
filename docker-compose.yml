@@ -1,4 +1,9 @@
-version: '3.8'
+# Batas ukuran log: maksimal 3 berkas x 10 MB = 30 MB per container.
+x-logging: &batas-log
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
 
 services:
   db:
@@ -12,6 +17,13 @@ services:
       - db_data:/var/lib/mysql
     networks:
       - myevent_network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    logging: *batas-log
 
   backend:
     build:
@@ -19,6 +31,8 @@ services:
       dockerfile: Dockerfile
     container_name: myevent_backend
     restart: always
+    ports:
+      - "8000:8000"
     environment:
       APP_ENV: production
       APP_KEY: base64:c42lXz3/KxW7x9yZ9V2kL1mN3oP5qR7sT9uV1wX3yZ0=
@@ -28,10 +42,23 @@ services:
       DB_DATABASE: ${DB_DATABASE:-myevent}
       DB_USERNAME: root
       DB_PASSWORD: ${DB_PASSWORD:-secret123}
+      LOG_CHANNEL: stdout
+      LOG_LEVEL: info
+      # Cache dipisah dari basis data supaya /health bisa membedakan keduanya.
+      CACHE_STORE: file
     depends_on:
-      - db
+      db:
+        condition: service_healthy
     networks:
       - myevent_network
+    healthcheck:
+      # curl -f gagal (exit code bukan 0) kalau /health membalas 503.
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    logging: *batas-log
 
   frontend:
     build:
@@ -45,6 +72,7 @@ services:
       - backend
     networks:
       - myevent_network
+    logging: *batas-log
 
 volumes:
   db_data:
