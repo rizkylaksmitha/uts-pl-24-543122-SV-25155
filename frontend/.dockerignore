@@ -1,4 +1,23 @@
-/node_modules
-/dist
+# Rahasia
 .env
+.env.*
+
+# Git
 .git
+.gitignore
+
+# Dibuat ulang saat build
+node_modules
+dist
+
+# Pengujian
+tests
+coverage
+**/*.test.js
+**/*.spec.js
+
+# Tidak dipakai saat build
+Dockerfile
+.dockerignore
+.vscode
+README.md

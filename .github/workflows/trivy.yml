@@ -1,0 +1,52 @@
+name: Trivy
+
+on:
+  push:
+    branches: [dev, main]
+  schedule:
+    # Setiap Senin pukul 09.17 WIB. Celah baru bisa muncul walaupun kode tidak berubah.
+    - cron: "17 2 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  repo:
+    name: Rahasia, dependensi, dan konfigurasi
+    runs-on: ubuntu-latest
+    steps:
+      # Action dikunci ke commit, bukan tag, karena tag bisa dipindahkan ke kode lain.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.77.0
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret,misconfig
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+
+  image:
+    name: Image ${{ matrix.layanan }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        layanan: [backend, frontend]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - run: docker build -t myevent-${{ matrix.layanan }}:scan ./${{ matrix.layanan }}
+
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.77.0
+          scan-type: image
+          image-ref: myevent-${{ matrix.layanan }}:scan
+          scanners: vuln
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"

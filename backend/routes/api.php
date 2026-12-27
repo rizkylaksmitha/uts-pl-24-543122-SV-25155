@@ -6,7 +6,8 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\EventController;
 use App\Http\Controllers\RegistrationController;
 
-Route::post('/login', [AuthController::class, 'login']);
+// Dibatasi supaya password tidak bisa ditebak dengan mencoba terus-menerus.
+Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
 
 // Untuk peserta, tanpa login. Dibatasi per menit untuk mencegah spam.
 Route::get('/public/events', [RegistrationController::class, 'index'])->middleware('throttle:60,1');

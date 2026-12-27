@@ -7,16 +7,18 @@ x-logging: &batas-log
 
 services:
   db:
-    image: mysql:8.0
+    image: mysql:8.0.46
     container_name: myevent_db
     restart: always
     environment:
       MYSQL_DATABASE: ${DB_DATABASE:-myevent}
-      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-secret123}
+      MYSQL_USER: ${DB_USERNAME:-myevent_app}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?isi DB_PASSWORD di berkas .env}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?isi DB_ROOT_PASSWORD di berkas .env}
     volumes:
       - db_data:/var/lib/mysql
     networks:
-      - myevent_network
+      - data
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
       interval: 10s
@@ -31,17 +33,18 @@ services:
       dockerfile: Dockerfile
     container_name: myevent_backend
     restart: always
-    ports:
-      - "8000:8000"
+    # Tanpa ports: hanya bisa dicapai lewat Nginx di layanan frontend.
     environment:
       APP_ENV: production
-      APP_KEY: base64:c42lXz3/KxW7x9yZ9V2kL1mN3oP5qR7sT9uV1wX3yZ0=
+      APP_KEY: ${APP_KEY:?isi APP_KEY di berkas .env}
       DB_CONNECTION: mysql
       DB_HOST: db
       DB_PORT: 3306
       DB_DATABASE: ${DB_DATABASE:-myevent}
-      DB_USERNAME: root
-      DB_PASSWORD: ${DB_PASSWORD:-secret123}
+      DB_USERNAME: ${DB_USERNAME:-myevent_app}
+      DB_PASSWORD: ${DB_PASSWORD:?isi DB_PASSWORD di berkas .env}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@example.com}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?isi ADMIN_PASSWORD di berkas .env}
       LOG_CHANNEL: stdout
       LOG_LEVEL: info
       # Cache dipisah dari basis data supaya /health bisa membedakan keduanya.
@@ -50,7 +53,11 @@ services:
       db:
         condition: service_healthy
     networks:
-      - myevent_network
+      - app
+      - data
+      - monitor
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     healthcheck:
       # curl -f gagal (exit code bukan 0) kalau /health membalas 503.
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/health"]
@@ -67,11 +74,14 @@ services:
     container_name: myevent_frontend
     restart: always
     ports:
-      - "8080:80"
+      # Satu-satunya pintu masuk pengguna.
+      - "127.0.0.1:8080:8080"
     depends_on:
       - backend
     networks:
-      - myevent_network
+      - app
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     logging: *batas-log
 
   # ===== Layanan pemantau =====
@@ -84,13 +94,14 @@ services:
       - --storage.tsdb.path=/prometheus
       - --storage.tsdb.retention.time=7d
     ports:
+      # Halaman /targets dan /alerts. Tidak punya login, jadi hanya untuk laptop ini.
       - "127.0.0.1:9090:9090"
     volumes:
       - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
       - prometheus_data:/prometheus
     networks:
-      - myevent_network
+      - monitor
     logging: *batas-log
 
   grafana:
@@ -103,6 +114,7 @@ services:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?isi GRAFANA_ADMIN_PASSWORD di berkas .env}
       GF_USERS_ALLOW_SIGN_UP: "false"
     ports:
+      # Dashboard. Memakai login, dan hanya untuk laptop ini.
       - "127.0.0.1:3000:3000"
     volumes:
       - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
@@ -111,7 +123,7 @@ services:
     depends_on:
       - prometheus
     networks:
-      - myevent_network
+      - monitor
     logging: *batas-log
 
   cadvisor:
@@ -134,7 +146,7 @@ services:
       - /sys:/sys:ro
       - /var/lib/docker:/var/lib/docker:ro
     networks:
-      - myevent_network
+      - monitor
     logging: *batas-log
 
   node-exporter:
@@ -148,7 +160,7 @@ services:
       - /proc:/host/proc:ro
       - /sys:/host/sys:ro
     networks:
-      - myevent_network
+      - monitor
     logging: *batas-log
 
 volumes:
@@ -157,5 +169,8 @@ volumes:
   grafana_data:
 
 networks:
-  myevent_network:
-    driver: bridge
+  app:
+  monitor:
+  # internal: basis data tidak bisa mengakses atau diakses dari internet.
+  data:
+    internal: true

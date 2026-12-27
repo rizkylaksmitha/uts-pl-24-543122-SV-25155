@@ -21,7 +21,9 @@ return Application::configure(basePath: dirname(__DIR__))
         then: fn () => Route::get('/health', HealthController::class),
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        // Backend hanya bisa dicapai lewat Nginx, jadi alamat IP pengguna
+        // diambil dari X-Forwarded-For. Dipakai oleh pembatas permintaan.
+        $middleware->trustProxies(at: '*', headers: Request::HEADER_X_FORWARDED_FOR);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $aksi = fn (Request $request): string => $request->method().' /'.($request->route()?->uri() ?? '(tidak dikenal)');
