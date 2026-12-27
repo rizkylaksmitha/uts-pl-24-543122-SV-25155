@@ -1,1 +1,9 @@
-/.env
+# Rahasia. Hanya contohnya (.env.example) yang boleh ter-commit.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Laporan hasil pemindaian lokal
+trivy-*.txt

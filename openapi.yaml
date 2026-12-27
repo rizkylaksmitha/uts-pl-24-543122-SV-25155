@@ -4,7 +4,7 @@ info:
   version: 1.0.0
   description: Kontrak endpoint untuk fitur pendaftaran peserta event.
 servers:
-  - url: http://localhost:8000/api
+  - url: http://localhost:8080/api
 tags:
   - name: Publik
     description: Dipakai peserta, tanpa login.

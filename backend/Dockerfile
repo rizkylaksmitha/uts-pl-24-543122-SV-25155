@@ -1,34 +1,29 @@
-# Stage 1: Ambil composer binary
-FROM composer:latest AS composer
+# Stage 1: pasang dependensi. Composer hanya ada di stage ini.
+FROM composer:2.10.3 AS vendor
+WORKDIR /app
+COPY composer.json composer.lock ./
+RUN composer install --no-dev --no-scripts --no-autoloader --prefer-dist --ignore-platform-reqs
+COPY . .
+RUN composer dump-autoload --optimize --no-dev --no-scripts
 
-# Stage 2: Build FrankenPHP
-FROM dunglas/frankenphp:php8.2-alpine
+# Stage 2: image yang dijalankan
+FROM dunglas/frankenphp:1.14.3-php8.4-alpine
 
-# Copy composer dari stage 1
-COPY --from=composer /usr/bin/composer /usr/bin/composer
-
-# Install ekstensi PHP yang dibutuhkan
-RUN install-php-extensions \
-    pdo_mysql \
-    bcmath \
-    opcache
+# apk upgrade memasang tambalan yang terbit setelah image dasar dibuat.
+RUN apk upgrade --no-cache \
+    && install-php-extensions pdo_mysql bcmath opcache \
+    # Port 8000 tidak butuh hak istimewa, jadi hak itu dicabut dari FrankenPHP.
+    && setcap -r /usr/local/bin/frankenphp \
+    && chown -R www-data:www-data /data/caddy /config/caddy
 
 WORKDIR /app
 
-# Copy berkas composer
-COPY composer.json composer.lock ./
+# --chown membuat www-data bisa menulis ke storage dan bootstrap/cache.
+COPY --from=vendor --chown=www-data:www-data /app /app
 
-# Install dependensi
-RUN composer install --no-dev --no-scripts --no-autoloader --prefer-dist
+USER www-data
 
-# Copy seluruh source code
-COPY . .
-
-# Optimasi autoloader
-RUN composer dump-autoload --optimize
-
-# Set hak akses folder
-RUN chown -R www-data:www-data storage bootstrap/cache
+RUN php artisan package:discover
 
 # 8000 untuk aplikasi, 8001 untuk metrik Prometheus
 EXPOSE 8000 8001

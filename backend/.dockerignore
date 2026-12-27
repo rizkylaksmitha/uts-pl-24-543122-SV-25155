@@ -1,7 +1,30 @@
-/vendor
-/node_modules
+# Rahasia
 .env
+.env.*
+
+# Git dan CI
 .git
 .github
-database/database.sqlite
+.gitignore
+.gitattributes
+
+# Dibuat ulang saat build
+vendor
+node_modules
+bootstrap/cache/*.php
+
+# Data dan log lokal
+database/*.sqlite
 storage/logs/*.log
+
+# Pengujian
+tests
+phpunit.xml
+.phpunit.cache
+.phpunit.result.cache
+
+# Tidak dipakai saat aplikasi berjalan
+Dockerfile
+.dockerignore
+.vscode
+README.md
